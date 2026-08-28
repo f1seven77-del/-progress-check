@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f6f4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="進捗チェック">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>進捗チェック</title>
+<style>
+:root{--bg:#f6f6f4;--card:#fff;--text:#161616;--muted:#707070;--line:#deded9;--accent:#222}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",sans-serif;background:var(--bg);color:var(--text)}
+.wrap{max-width:780px;margin:0 auto;padding:14px 12px 40px}
+h1,h2,h3,p{margin:0}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.title{font-size:20px;font-weight:800}
+button{font:inherit}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:12px;min-height:44px;padding:0 14px}
+.btn.primary{background:#222;color:#fff;border-color:#222}
+.btn.danger{color:#9d1b1b}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.list{display:grid;gap:10px}
+.list-card{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.name{font-weight:800}
+.meta{font-size:12px;color:var(--muted);margin-top:4px}
+.pct{font-size:22px;font-weight:800;white-space:nowrap}
+.bar{height:7px;background:#ecece8;border-radius:999px;overflow:hidden;margin-top:8px}
+.bar>div{height:100%;background:#333}
+.empty{padding:28px 16px;text-align:center;color:var(--muted)}
+.hidden{display:none!important}
+.form-grid{display:grid;gap:12px}
+label{display:grid;gap:6px;font-size:13px;font-weight:700}
+input,textarea,select{width:100%;border:1px solid var(--line);background:#fff;border-radius:12px;padding:11px 12px;font-size:16px;color:var(--text)}
+textarea{min-height:150px;resize:vertical}
+.help{font-size:12px;color:var(--muted);line-height:1.5}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row .grow{flex:1 1 140px}
+.grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px}
+.cell{border:1px solid var(--line);background:#fff;border-radius:10px;aspect-ratio:1/1;min-width:0;padding:0;display:flex;align-items:center;justify-content:center;position:relative;font-size:12px;font-weight:800;-webkit-tap-highlight-color:transparent}
+.cell .mark{position:absolute;right:2px;bottom:1px;font-size:13px}
+.cell.s1{background:#f2f2ef}.cell.s2{background:#e8e8e4}.cell.s3{background:#deded7;border-color:#9b9b93}.cell.s4{background:#d6d6ce;border-color:#898981}.cell.s5{background:#cecec5;border-color:#77776e}
+.section{margin-top:13px}.section-title{font-size:12px;font-weight:700;color:#555;margin:0 0 6px 2px}
+.detail{margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px}
+.detail-title{font-weight:800}
+.detail-state{font-size:20px;font-weight:800}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+.header-progress{position:sticky;top:0;z-index:3;background:rgba(246,246,244,.95);backdrop-filter:blur(12px);padding:8px 0 10px}
+@media(max-width:360px){.grid{gap:3px}.cell{font-size:11px;border-radius:8px}.cell .mark{font-size:12px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<section id="homeView">
+  <div class="topbar">
+    <div>
+      <div class="title">進捗チェック</div>
+      <div class="meta">教材・章・問題集をまとめて管理</div>
+    </div>
+    <button class="btn primary" id="newListBtn">＋ 新しいリスト</button>
+  </div>
+  <div id="listContainer" class="list"></div>
+  <div id="emptyState" class="card empty hidden">まだリストがありません。<br>「＋ 新しいリスト」から作成できます。</div>
+</section>
+
+<section id="editView" class="hidden">
+  <div class="topbar">
+    <button class="btn" id="backFromEdit">← 戻る</button>
+    <div class="title" id="editTitle">新しいリスト</div>
+    <span></span>
+  </div>
+  <div class="card form-grid">
+    <label>リスト名
+      <input id="listName" placeholder="例：四科のまとめ 算数">
+    </label>
+    <div class="row">
+      <label class="grow">開始番号
+        <input id="startNo" type="number" inputmode="numeric" value="1" min="0" max="999">
+      </label>
+      <label class="grow">終了番号
+        <input id="endNo" type="number" inputmode="numeric" value="50" min="0" max="999">
+      </label>
+    </div>
+    <label>タップ段階数
+      <select id="stageCount">
+        <option value="1">1段階</option>
+        <option value="2">2段階</option>
+        <option value="3" selected>3段階</option>
+        <option value="4">4段階</option>
+        <option value="5">5段階</option>
+      </select>
+    </label>
+    <div id="stageEditors" class="form-grid"></div>
+    <label>番号ごとの名前（任意）
+      <textarea id="itemNames" placeholder="1,割合と比&#10;2,相当算・還元算&#10;3,倍数算・年令算"></textarea>
+    </label>
+    <div class="help">「番号,名前」を1行ずつ入力します。空欄でも使えます。例：27,速さの3公式</div>
+    <div class="row">
+      <button class="btn primary grow" id="saveListBtn">保存</button>
+      <button class="btn danger hidden" id="deleteListBtn">このリストを削除</button>
+    </div>
+  </div>
+</section>
+
+<section id="progressView" class="hidden">
+  <div class="header-progress">
+    <div class="topbar" style="margin-bottom:6px">
+      <button class="btn" id="backFromProgress">← 一覧</button>
+      <button class="btn" id="editCurrentBtn">設定</button>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;align-items:flex-end">
+        <div>
+          <div class="name" id="progressName"></div>
+          <div class="pct" id="progressPct">0%</div>
+          <div class="meta" id="progressSummary"></div>
+        </div>
+        <button class="btn" id="resetCurrentBtn">全リセット</button>
+      </div>
+      <div class="bar"><div id="progressBar" style="width:0%"></div></div>
+      <div class="legend" id="legend"></div>
+    </div>
+  </div>
+  <div id="numberGridWrap"></div>
+  <div class="detail">
+    <div class="meta">選択中</div>
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <div class="detail-title" id="detailTitle">番号をタップ</div>
+      <div class="detail-state" id="detailState"></div>
+    </div>
+  </div>
+</section>
+
+</div>
+<script>
+const STORE='progress-check-lists-v2';
+const defaultStages=[
+  {label:'やった',mark:'☑️'},
+  {label:'復習済み',mark:'⭕️'},
+  {label:'完了',mark:'💮'},
+  {label:'4回目',mark:'⭐️'},
+  {label:'5回目',mark:'🏁'}
+];
+let data={lists:[]};
+try{data=JSON.parse(localStorage.getItem(STORE)||'{"lists":[]}')}catch(e){}
+if(!Array.isArray(data.lists)) data.lists=[];
+let editingId=null,currentId=null;
+
+const $=s=>document.querySelector(s);
+function saveStore(){localStorage.setItem(STORE,JSON.stringify(data))}
+function show(view){
+  ['#homeView','#editView','#progressView'].forEach(id=>$(id).classList.add('hidden'));
+  $(view).classList.remove('hidden');
+  window.scrollTo(0,0);
+}
+function uid(){return 'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function pctFor(list){
+  const totalItems=list.end-list.start+1;
+  const max=list.stages.length;
+  let sum=0;
+  for(let n=list.start;n<=list.end;n++) sum += Number(list.progress?.[n]||0);
+  return Math.round(sum/(totalItems*max)*100);
+}
+function renderHome(){
+  const c=$('#listContainer'); c.innerHTML='';
+  $('#emptyState').classList.toggle('hidden',data.lists.length>0);
+  data.lists.forEach(list=>{
+    const p=pctFor(list);
+    const done=Object.values(list.progress||{}).filter(v=>Number(v)===list.stages.length).length;
+    const el=document.createElement('button');
+    el.className='list-card'; el.type='button';
+    el.innerHTML=`<div style="text-align:left;min-width:0;flex:1"><div class="name">${escapeHtml(list.name)}</div><div class="meta">${list.start}〜${list.end} ・ 完了 ${done}/${list.end-list.start+1}</div><div class="bar"><div style="width:${p}%"></div></div></div><div class="pct">${p}%</div>`;
+    el.addEventListener('click',()=>openProgress(list.id));
+    c.appendChild(el);
+  });
+}
+function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
+function renderStageEditors(count,stages){
+  const c=$('#stageEditors'); c.innerHTML='';
+  for(let i=0;i<count;i++){
+    const st=stages?.[i]||defaultStages[i];
+    const row=document.createElement('div'); row.className='row';
+    row.innerHTML=`<label class="grow">${i+1}回目の意味<input class="stageLabel" data-i="${i}" value="${escapeHtml(st.label)}"></label><label style="width:110px">表示<input class="stageMark" data-i="${i}" value="${escapeHtml(st.mark)}"></label>`;
+    c.appendChild(row);
+  }
+}
+function openEditor(id=null){
+  editingId=id;
+  const list=data.lists.find(x=>x.id===id);
+  $('#editTitle').textContent=list?'リスト設定':'新しいリスト';
+  $('#listName').value=list?.name||'';
+  $('#startNo').value=list?.start??1;
+  $('#endNo').value=list?.end??50;
+  const count=list?.stages?.length||3;
+  $('#stageCount').value=String(count);
+  renderStageEditors(count,list?.stages);
+  $('#itemNames').value=list ? Object.entries(list.names||{}).sort((a,b)=>Number(a[0])-Number(b[0])).map(([n,name])=>`${n},${name}`).join('\n') : '';
+  $('#deleteListBtn').classList.toggle('hidden',!list);
+  show('#editView');
+}
+function parseNames(){
+  const out={};
+  $('#itemNames').value.split(/\n/).forEach(line=>{
+    const m=line.match(/^\s*(\d+)\s*[,、\t]\s*(.+?)\s*$/);
+    if(m) out[Number(m[1])]=m[2];
+  });
+  return out;
+}
+function saveEditor(){
+  const name=$('#listName').value.trim();
+  let start=Math.max(0,Math.min(999,Number($('#startNo').value)));
+  let end=Math.max(0,Math.min(999,Number($('#endNo').value)));
+  if(!name){alert('リスト名を入れてください');return}
+  if(!Number.isFinite(start)||!Number.isFinite(end)||end<start){alert('開始番号と終了番号を確認してください');return}
+  if(end-start+1>300){alert('1リストは300項目までにしてください');return}
+  const count=Number($('#stageCount').value);
+  const labels=[...document.querySelectorAll('.stageLabel')].map(x=>x.value.trim()||'段階');
+  const marks=[...document.querySelectorAll('.stageMark')].map(x=>x.value.trim()||'●');
+  const stages=labels.map((label,i)=>({label,mark:marks[i]}));
+  const names=parseNames();
+  if(editingId){
+    const list=data.lists.find(x=>x.id===editingId);
+    list.name=name; list.start=start; list.end=end; list.stages=stages; list.names=names;
+    list.progress=list.progress||{};
+    Object.keys(list.progress).forEach(k=>{if(Number(k)<start||Number(k)>end) delete list.progress[k]});
+    saveStore(); renderHome(); openProgress(editingId);
+  }else{
+    const list={id:uid(),name,start,end,stages,names,progress:{}};
+    data.lists.push(list); saveStore(); renderHome(); openProgress(list.id);
+  }
+}
+function openProgress(id){
+  currentId=id;
+  const list=data.lists.find(x=>x.id===id); if(!list)return;
+  $('#progressName').textContent=list.name;
+  renderProgress();
+  show('#progressView');
+}
+function renderProgress(){
+  const list=data.lists.find(x=>x.id===currentId); if(!list)return;
+  const max=list.stages.length, count=list.end-list.start+1;
+  let sum=0,done=0;
+  for(let n=list.start;n<=list.end;n++){const v=Number(list.progress?.[n]||0);sum+=v;if(v===max)done++}
+  const pct=Math.round(sum/(count*max)*100);
+  $('#progressPct').textContent=pct+'%';
+  $('#progressSummary').textContent=`完了 ${done}/${count} ・ 総進捗 ${sum}/${count*max}`;
+  $('#progressBar').style.width=pct+'%';
+  $('#legend').innerHTML=list.stages.map((s,i)=>`<span>${i+1}回 ${escapeHtml(s.mark)} ${escapeHtml(s.label)}</span>`).join('');
+  const wrap=$('#numberGridWrap');wrap.innerHTML='';
+  const sec=document.createElement('section'); sec.className='section';
+  const g=document.createElement('div');g.className='grid';
+  for(let n=list.start;n<=list.end;n++){
+    const v=Number(list.progress?.[n]||0);
+    const b=document.createElement('button');b.type='button';b.className='cell s'+Math.min(v,5);
+    const mark=v?list.stages[v-1].mark:'';
+    const nm=list.names?.[n]||'';
+    b.setAttribute('aria-label',`${n} ${nm} ${v?list.stages[v-1].label:'未着手'}`);
+    b.innerHTML=`<span>${n}</span><span class="mark">${escapeHtml(mark)}</span>`;
+    b.addEventListener('click',()=>{
+      const next=(v+1)%(max+1);
+      list.progress[n]=next;saveStore();
+      $('#detailTitle').textContent=nm?`${n}. ${nm}`:`${n}`;
+      $('#detailState').textContent=next?`${list.stages[next-1].mark} ${list.stages[next-1].label}`:'未着手';
+      renderProgress();
+    });
+    g.appendChild(b);
+  }
+  sec.appendChild(g);wrap.appendChild(sec);
+}
+$('#newListBtn').addEventListener('click',()=>openEditor());
+$('#backFromEdit').addEventListener('click',()=>{renderHome();show('#homeView')});
+$('#backFromProgress').addEventListener('click',()=>{renderHome();show('#homeView')});
+$('#saveListBtn').addEventListener('click',saveEditor);
+$('#stageCount').addEventListener('change',e=>{
+  const old=[...document.querySelectorAll('.stageLabel')].map((x,i)=>({label:x.value,mark:document.querySelectorAll('.stageMark')[i].value}));
+  renderStageEditors(Number(e.target.value),old);
+});
+$('#deleteListBtn').addEventListener('click',()=>{
+  if(!editingId)return;
+  if(confirm('このリストを削除しますか？')){
+    data.lists=data.lists.filter(x=>x.id!==editingId);saveStore();renderHome();show('#homeView');
+  }
+});
+$('#editCurrentBtn').addEventListener('click',()=>openEditor(currentId));
+$('#resetCurrentBtn').addEventListener('click',()=>{
+  const list=data.lists.find(x=>x.id===currentId);if(!list)return;
+  if(confirm('このリストをすべて未着手に戻しますか？')){
+    list.progress={};saveStore();renderProgress();$('#detailTitle').textContent='番号をタップ';$('#detailState').textContent='';
+  }
+});
+renderHome();show('#homeView');
+if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body>
+</html>
